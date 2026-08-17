@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>秤台號誌燈 · 互動操作</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a24; --panel2:#1e2230; --line:#2b3145;
+    --text:#e8ebf2; --muted:#98a0b5;
+    --purple:#8b5cf6; --green:#22c55e; --red:#ef4444; --yellow:#f5c518;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%, #1b2030 0%, var(--bg) 60%);
+    color:var(--text);
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,-apple-system,sans-serif;
+    min-height:100vh; padding:20px 16px 40px; -webkit-user-select:none; user-select:none;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  h1{font-size:21px;margin:0;letter-spacing:.5px}
+  .sub{color:var(--muted);font-size:13px}
+
+  .tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .tab{background:var(--panel);border:1px solid var(--line);color:var(--muted);
+    padding:9px 16px;border-radius:999px;cursor:pointer;font-size:14px;font-family:inherit;transition:.18s}
+  .tab:hover{color:var(--text);border-color:#3b4260}
+  .tab.on{background:linear-gradient(180deg,#6d3fe0,#5a2fd0);color:#fff;border-color:#8b5cf6;box-shadow:0 4px 16px rgba(109,63,224,.35)}
+
+  .layout{display:grid;grid-template-columns:1fr 300px;gap:16px}
+  @media (max-width:920px){.layout{grid-template-columns:1fr}}
+
+  .stage{background:linear-gradient(180deg,var(--panel) 0%,#12151f 100%);
+    border:1px solid var(--line);border-radius:18px;padding:20px 20px 16px;position:relative;overflow:hidden}
+  .stage::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(600px 260px at 30% 0%, rgba(139,92,246,.10), transparent 70%),
+               radial-gradient(600px 260px at 78% 0%, rgba(34,197,94,.09), transparent 70%)}
+
+  .platforms{display:grid;grid-template-columns:1fr 1fr;gap:18px;position:relative;z-index:1}
+  .unit{display:flex;gap:14px;align-items:flex-end}
+  .lightbox{background:#0b0d14;border:1px solid var(--line);border-radius:12px;padding:9px 8px;
+    display:flex;flex-direction:column;gap:8px;align-items:center;box-shadow:inset 0 2px 10px rgba(0,0,0,.6);flex:0 0 auto}
+  .lamp{width:22px;height:22px;border-radius:50%;background:#242938;border:1px solid #333a4f;transition:.25s}
+  .lamp.on.red{background:var(--red);box-shadow:0 0 14px 3px rgba(239,68,68,.75);border-color:#ff7b7b}
+  .lamp.on.yellow{background:var(--yellow);box-shadow:0 0 14px 3px rgba(245,197,24,.7);border-color:#ffdf74}
+  .lamp.on.green{background:var(--green);box-shadow:0 0 14px 3px rgba(34,197,94,.7);border-color:#7ff0a5}
+  .lamp.on{animation:pulse 1.1s ease-in-out infinite}
+  @keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
+
+  .scale{flex:1;min-width:0}
+  .plate{min-height:104px;border-radius:14px 14px 8px 8px;display:flex;flex-wrap:wrap;
+    align-items:flex-end;justify-content:center;gap:8px;padding:12px 10px;transition:.2s}
+  .plate.purple{background:linear-gradient(180deg,rgba(139,92,246,.22),rgba(139,92,246,.09));border:1.5px solid rgba(139,92,246,.55)}
+  .plate.green{background:linear-gradient(180deg,rgba(34,197,94,.20),rgba(34,197,94,.08));border:1.5px solid rgba(34,197,94,.5)}
+  .base{height:12px;border-radius:0 0 10px 10px;margin:0 12px;background:#2a3044}
+  .foot{height:8px;border-radius:0 0 14px 14px;margin:0 26px;background:#1d2231}
+  .plabel{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px;font-size:13px}
+  .pname{font-weight:700;letter-spacing:1px}
+  .pname.purple{color:#c4b0ff}.pname.green{color:#86efac}
+  .ptotal{color:var(--muted);font-variant-numeric:tabular-nums}
+  .ptotal b{color:var(--text);font-size:15px;transition:.2s}
+  .ptotal b.bump{color:#fff;transform:scale(1.2);display:inline-block}
+
+  .tray{margin-top:16px;position:relative;z-index:1}
+  .tray-head{font-size:12px;color:var(--muted);margin-bottom:6px;letter-spacing:1px}
+  .zone{min-height:76px;border-radius:12px;border:1.5px dashed #333a52;background:rgba(255,255,255,.02);
+    display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;transition:.2s}
+  .zone.hand{border-color:#4a4170;background:rgba(139,92,246,.05)}
+
+  /* drop targeting */
+  .drop{position:relative}
+  .drop.armed{box-shadow:0 0 0 2px rgba(255,255,255,.18) inset}
+  .drop.over{background:rgba(255,255,255,.09);border-color:#fff !important;box-shadow:0 0 0 2px #fff inset}
+  .drop.target{animation:tglow 1.4s ease-in-out infinite}
+  @keyframes tglow{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,0) inset}50%{box-shadow:0 0 0 3px rgba(139,92,246,.85) inset}}
+  .drop.bad{animation:shake .38s}
+  @keyframes shake{25%{transform:translateX(-7px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}100%{transform:none}}
+  .plate.flash{animation:flash .55s ease}
+  @keyframes flash{0%{filter:brightness(1)}40%{filter:brightness(1.75)}100%{filter:brightness(1)}}
+
+  /* weights */
+  .w{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    color:#0d1017;font-weight:800;line-height:1.15;text-align:center;cursor:grab;touch-action:none;
+    background:linear-gradient(160deg,#e9edf6 0%,#b9c1d4 45%,#8f98ad 100%);border:1px solid #f2f5fb;
+    box-shadow:0 6px 14px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.7);transition:filter .15s,opacity .15s}
+  .w:hover{filter:brightness(1.1)}
+  .w .t{font-size:15px;letter-spacing:1px}
+  .w .v{font-size:10px;font-weight:700;color:#3d4557;margin-top:1px}
+  .w.big{width:94px;height:62px;border-radius:8px 8px 6px 6px;clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+  .w.small{width:72px;height:50px;border-radius:7px;clip-path:polygon(20% 0,80% 0,100% 100%,0 100%)}
+  .w.big .t{font-size:16px}.w.small .t{font-size:14px}
+  .w.fifty{width:46px;height:46px;border-radius:50%;clip-path:none;
+    background:linear-gradient(160deg,#ffe9a8 0%,#e0b74e 50%,#a9822b 100%);border:1px solid #fff2c8}
+  .w.fifty .t{font-size:15px}.w.fifty .v{display:none}
+
+  /* 一疊五十 */
+  .w.stack{width:64px;height:78px;clip-path:none;border-radius:8px;background:none;border:none;box-shadow:none;
+    justify-content:flex-end;padding-bottom:0}
+  .w.stack .coins{position:relative;width:58px;height:56px;margin:0 auto}
+  .w.stack .coins i{position:absolute;left:0;width:58px;height:20px;border-radius:50%;
+    background:linear-gradient(160deg,#ffe9a8 0%,#e0b74e 52%,#a9822b 100%);
+    border:1px solid #fff2c8;box-shadow:0 2px 5px rgba(0,0,0,.5)}
+  .w.stack .coins b{position:absolute;left:0;right:0;text-align:center;font-size:12px;color:#4a3608;
+    font-weight:900;letter-spacing:.5px}
+  .w.stack .v{display:block;font-size:10px;color:#c8b177;font-weight:800;margin-top:2px;text-shadow:0 1px 2px #000}
+  .w.stack:hover{filter:brightness(1.12)}
+  .w.sel{outline:3px solid #fff;outline-offset:3px;transform:translateY(-4px)}
+  .w.hint{animation:hintb 1.1s ease-in-out infinite}
+  @keyframes hintb{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+  .w.ghost{opacity:.35}
+  .w.dragging{cursor:grabbing;z-index:999;pointer-events:none;box-shadow:0 16px 30px rgba(0,0,0,.6)}
+
+  /* instruction */
+  .instr{margin-top:16px;background:#0b0d14;border:1px solid var(--line);border-radius:12px;
+    padding:14px 16px;position:relative;z-index:1;min-height:76px}
+  .i-top{font-size:11px;color:var(--muted);letter-spacing:2px;margin-bottom:5px;display:flex;justify-content:space-between}
+  .i-text{font-size:17px;font-weight:600;line-height:1.5}
+  .i-text .pill{padding:1px 8px;border-radius:6px;font-size:14px;font-weight:800;margin:0 2px}
+  .pill.red{background:rgba(239,68,68,.2);color:#ff9d9d}
+  .pill.yellow{background:rgba(245,197,24,.18);color:#ffd95e}
+  .pill.green{background:rgba(34,197,94,.18);color:#86efac}
+  .i-sub{margin-top:6px;font-size:13px;color:var(--muted)}
+  .i-sub.err{color:#ff9d9d}
+  .i-sub.ok{color:#86efac}
+  .done-banner{background:linear-gradient(90deg,rgba(139,92,246,.22),rgba(34,197,94,.2));
+    border-color:#4d5a7a}
+
+  .bar{height:4px;background:#232838;border-radius:99px;margin-top:12px;overflow:hidden;position:relative;z-index:1}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8b5cf6,#22c55e);transition:width .35s}
+
+  .ctrl{display:flex;gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap;position:relative;z-index:1}
+  button.btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    padding:9px 18px;border-radius:10px;cursor:pointer;font-size:14px;font-family:inherit;transition:.16s}
+  button.btn:hover{background:#252b3d;border-color:#3f4762}
+  button.btn.primary{background:linear-gradient(180deg,#6d3fe0,#5a2fd0);border-color:#8b5cf6;font-weight:700}
+  button.btn.primary:hover{filter:brightness(1.12)}
+  button.btn:disabled{opacity:.4;cursor:not-allowed}
+
+  .side{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;height:fit-content}
+  .side h3{margin:0 0 10px;font-size:13px;color:var(--muted);letter-spacing:2px;font-weight:600}
+  ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+  ol.steps li{counter-increment:s;padding:10px 10px 10px 36px;border-radius:9px;position:relative;
+    font-size:13.5px;line-height:1.5;color:var(--muted);margin-bottom:4px;transition:.2s}
+  ol.steps li::before{content:counter(s);position:absolute;left:9px;top:10px;width:19px;height:19px;border-radius:50%;
+    background:#242a3c;color:#7d879e;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:700}
+  ol.steps li.on{background:rgba(139,92,246,.13);color:var(--text);font-weight:600}
+  ol.steps li.on::before{background:var(--purple);color:#fff}
+  ol.steps li.done{color:#6d7590}
+  ol.steps li.done::before{content:"✓";background:#1f6b3c;color:#c6f6d5}
+
+  .legend{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  .legend .row{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);margin-bottom:9px}
+  .chip{width:34px;height:24px;border-radius:5px;flex:0 0 auto;background:linear-gradient(160deg,#e9edf6,#8f98ad);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+  .chip.sm{width:26px;height:19px}
+  .chip.co{width:22px;height:22px;border-radius:50%;clip-path:none;background:linear-gradient(160deg,#ffe9a8,#a9822b)}
+  .chip.stk{width:28px;height:24px;border-radius:4px;clip-path:none;background:
+     repeating-linear-gradient(180deg,#ffe9a8 0 3px,#a9822b 3px 6px)}
+  .note{margin-top:12px;font-size:11.5px;color:#6d7590;line-height:1.6;border-top:1px solid var(--line);padding-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>秤台號誌燈 · 互動操作</h1>
+    <span class="sub">拖曳砝碼（或點砝碼再點位置）依步驟操作</span>
+  </header>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-s="s1">情境一</button>
+    <button class="tab" data-s="s2">情境二</button>
+  </div>
+
+  <div class="layout">
+    <div class="stage">
+      <div class="platforms">
+        <div class="unit">
+          <div class="lightbox">
+            <div class="lamp red" data-p="purple" data-c="red"></div>
+            <div class="lamp yellow" data-p="purple" data-c="yellow"></div>
+            <div class="lamp green" data-p="purple" data-c="green"></div>
+          </div>
+          <div class="scale">
+            <div class="plabel"><span class="pname purple">紫色秤台</span>
+              <span class="ptotal">合計 <b id="tot-purple">0</b></span></div>
+            <div class="plate purple drop" id="zone-purple" data-z="purple"></div>
+            <div class="base"></div><div class="foot"></div>
+          </div>
+        </div>
+        <div class="unit">
+          <div class="lightbox">
+            <div class="lamp red" data-p="green" data-c="red"></div>
+            <div class="lamp yellow" data-p="green" data-c="yellow"></div>
+            <div class="lamp green" data-p="green" data-c="green"></div>
+          </div>
+          <div class="scale">
+            <div class="plabel"><span class="pname green">綠色秤台</span>
+              <span class="ptotal">合計 <b id="tot-green">0</b></span></div>
+            <div class="plate green drop" id="zone-green" data-z="green"></div>
+            <div class="base"></div><div class="foot"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tray">
+        <div class="tray-head">手上（拿起來的砝碼）</div>
+        <div class="zone hand drop" id="zone-hand" data-z="hand"></div>
+      </div>
+
+      <div class="tray">
+        <div class="tray-head">備用區</div>
+        <div class="zone drop" id="zone-supply" data-z="supply"></div>
+      </div>
+
+      <div class="instr" id="instr">
+        <div class="i-top"><span id="iStep">步驟</span><span id="iLeft"></span></div>
+        <div class="i-text" id="iText">—</div>
+        <div class="i-sub" id="iSub"></div>
+      </div>
+
+      <div class="bar"><i id="bar"></i></div>
+
+      <div class="ctrl">
+        <button class="btn primary" id="btnNext">開始 ▶</button>
+        <button class="btn" id="btnHint">💡 提示</button>
+        <button class="btn" id="btnDemo">▶ 幫我做這一步</button>
+        <button class="btn" id="btnReset">↺ 重來</button>
+      </div>
+    </div>
+
+    <div class="side">
+      <h3>步驟</h3>
+      <ol class="steps" id="stepList"></ol>
+      <div class="legend">
+        <div class="row"><span class="chip"></span> 大砝碼 ＝ 10 個五十 ＝ 500</div>
+        <div class="row"><span class="chip sm"></span> 小砝碼 ＝ 5 個五十 ＝ 250</div>
+        <div class="row"><span class="chip co"></span> 五十 ＝ 1 個五十 ＝ 50</div>
+        <div class="row"><span class="chip stk"></span> 一疊五十 ＝ 5 個五十 ＝ 250（整疊一起拿）</div>
+      </div>
+      <div class="note">拖錯地方會被擋下來並提示正確位置。順序或燈號要調整的話跟我說。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const VAL={big:500,small:250,fifty:50,stack:250};
+  const LABEL={big:{t:'大',v:'10×50'},small:{t:'小',v:'5×50'},fifty:{t:'50',v:''},stack:{t:'',v:'五十 ×5 ＝ 250'}};
+  const ZN={purple:'紫色秤台',green:'綠色秤台',hand:'手上',supply:'備用區'};
+
+  const SCENARIOS={
+    s1:{
+      weights:[{id:'b1',type:'big',at:'purple'},{id:'b2',type:'big',at:'purple'},
+               {id:'b3',type:'big',at:'purple'},{id:'f1',type:'stack',at:'purple'}],
+      lights:{purple:null,green:null},
+      steps:[
+        {kind:'info', list:'起始狀態',
+         text:'起始狀態：紫色秤台上放著<b>三個大砝碼</b>和<b>一疊五十</b>（5 個，整疊一起拿）。',
+         sub:'按「開始」進入第一個動作。', lights:{purple:null,green:null}},
+        {kind:'act', list:'從紫色拿起兩個大砝碼 → 亮紅燈',
+         text:'從紫色秤台<b>拿起兩個大砝碼</b>。',
+         sub:'把紫色秤台上的兩個大砝碼拖到「手上」。',
+         moves:[{id:'b1',to:'hand'},{id:'b2',to:'hand'}],
+         lights:{purple:'red',green:null}, flash:'purple',
+         after:'拿起來 → 紫色亮<span class="pill red">紅燈</span>'},
+        {kind:'act', list:'兩個一起放回紫色 → 變黃燈',
+         text:'把<b>兩個大砝碼一起放回紫色秤台</b>。',
+         sub:'把手上的兩個大砝碼都拖回紫色秤台。',
+         moves:[{id:'b1',to:'purple'},{id:'b2',to:'purple'}],
+         lights:{purple:'yellow',green:null}, flash:'purple',
+         after:'放回去 → 燈號變成<span class="pill yellow">黃燈</span>'},
+        {kind:'act', list:'拿下一個大砝碼＋一疊五十，結束',
+         text:'再把<b>一個大砝碼和那疊五十</b>全部拿下來。',
+         sub:'把一個大砝碼和整疊五十拖到「備用區」（整疊一起拿）。',
+         moves:[{id:'b3',to:'supply'},{id:'f1',to:'supply'}], lights:{purple:'yellow',green:null},
+         after:'流程結束'}
+      ]
+    },
+    s2:{
+      weights:[{id:'B',type:'big',at:'supply'},{id:'S',type:'small',at:'supply'}],
+      lights:{purple:'yellow',green:null},
+      steps:[
+        {kind:'info', list:'起始：亮黃燈',
+         text:'起始狀態：紫色秤台是空的，號誌亮<span class="pill yellow">黃燈</span>。',
+         sub:'按「開始」進入第一個動作。', lights:{purple:'yellow',green:null}},
+        {kind:'act', list:'一大一小放紫色 → 亮紅燈',
+         text:'把砝碼<b>一大一小放到紫色秤台</b>。',
+         sub:'從備用區拖一個大砝碼和一個小砝碼到紫色秤台。',
+         moves:[{id:'B',to:'purple'},{id:'S',to:'purple'}], lights:{purple:'red',green:null}, flash:'purple',
+         after:'紫色秤台亮起<span class="pill red">紅燈</span>'},
+        {kind:'act', list:'紫色拿起砝碼 → 變黃燈',
+         text:'把紫色秤台上的<b>砝碼拿起來</b>。',
+         sub:'把兩個砝碼都拖到「手上」。',
+         moves:[{id:'B',to:'hand'},{id:'S',to:'hand'}], lights:{purple:'yellow',green:null}, flash:'purple',
+         after:'燈號變回<span class="pill yellow">黃燈</span>'},
+        {kind:'act', list:'一大一小放綠色 → 亮綠燈',
+         text:'變黃燈後，把<b>一個大砝碼和一個小砝碼放到綠色秤台</b>。',
+         sub:'把手上的兩個砝碼拖到綠色秤台。',
+         moves:[{id:'B',to:'green'},{id:'S',to:'green'}], lights:{purple:'yellow',green:'green'}, flash:'green',
+         after:'綠色秤台亮起<span class="pill green">綠燈</span>'}
+      ]
+    }
+  };
+
+  const zones={purple:document.getElementById('zone-purple'),green:document.getElementById('zone-green'),
+               hand:document.getElementById('zone-hand'),supply:document.getElementById('zone-supply')};
+  const lamps=Array.from(document.querySelectorAll('.lamp'));
+  const iStep=document.getElementById('iStep'), iLeft=document.getElementById('iLeft');
+  const iText=document.getElementById('iText'), iSub=document.getElementById('iSub');
+  const instr=document.getElementById('instr');
+  const stepList=document.getElementById('stepList'), bar=document.getElementById('bar');
+  const btnNext=document.getElementById('btnNext'), btnHint=document.getElementById('btnHint');
+  const btnDemo=document.getElementById('btnDemo'), btnReset=document.getElementById('btnReset');
+
+  let cur='s1', idx=0, pending=[], locked=false, sel=null, finished=false;
+
+  function mk(w){
+    const el=document.createElement('div');
+    el.className='w '+w.type; el.id='w-'+w.id; el.dataset.id=w.id; el.dataset.type=w.type;
+    const L=LABEL[w.type];
+    if(w.type==='stack'){
+      let coins='';
+      for(let k=0;k<5;k++) coins+='<i style="bottom:'+(k*9)+'px"></i>';
+      coins+='<b style="bottom:'+(4*9+5)+'px">50</b>';
+      el.innerHTML='<span class="coins">'+coins+'</span><span class="v">'+L.v+'</span>';
+    }else{
+      el.innerHTML='<span class="t">'+L.t+'</span>'+(L.v?'<span class="v">'+L.v+'</span>':'');
+    }
+    attachDrag(el);
+    return el;
+  }
+  function setLights(cfg){ lamps.forEach(l=>l.classList.toggle('on', cfg[l.dataset.p]===l.dataset.c)); }
+  function totals(){
+    ['purple','green'].forEach(p=>{
+      let t=0; zones[p].querySelectorAll('.w').forEach(e=>t+=VAL[e.dataset.type]);
+      const b=document.getElementById('tot-'+p);
+      if(b.textContent!=String(t)){ b.textContent=t; b.classList.add('bump'); setTimeout(()=>b.classList.remove('bump'),260); }
+    });
+  }
+  function flip(id,to){
+    const e=document.getElementById('w-'+id);
+    const f=e.getBoundingClientRect();
+    zones[to].appendChild(e);
+    const l=e.getBoundingClientRect();
+    const dx=f.left-l.left, dy=f.top-l.top;
+    if(dx||dy) e.animate([{transform:`translate(${dx}px,${dy}px) scale(1.05)`},{transform:'none'}],
+      {duration:420,easing:'cubic-bezier(.34,1.1,.4,1)'});
+    totals();
+  }
+
+  function build(key){
+    cur=key; idx=0; locked=false; sel=null; finished=false;
+    const S=SCENARIOS[key];
+    Object.values(zones).forEach(z=>{z.innerHTML='';z.classList.remove('target','armed','over','bad')});
+    S.weights.forEach(w=>zones[w.at].appendChild(mk(w)));
+    setLights(S.lights); totals();
+    stepList.innerHTML=S.steps.map(s=>'<li>'+s.list+'</li>').join('');
+    instr.classList.remove('done-banner');
+    document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.s===key));
+    enterStep(0);
+  }
+
+  function enterStep(i){
+    idx=i; sel=null; clearMarks();
+    const S=SCENARIOS[cur], st=S.steps[i];
+    iStep.textContent='步驟 '+(i+1)+' / '+S.steps.length;
+    iText.innerHTML=st.text;
+    iSub.className='i-sub'; iSub.innerHTML=st.sub||'';
+    bar.style.width=(i/S.steps.length*100)+'%';
+    Array.from(stepList.children).forEach((li,k)=>{
+      li.classList.toggle('on',k===i); li.classList.toggle('done',k<i);
+    });
+    if(st.kind==='info'){
+      pending=[]; iLeft.textContent='';
+      btnNext.style.display=''; btnNext.disabled=false; btnNext.textContent = i===0?'開始 ▶':'繼續 ▶';
+      btnHint.disabled=true; btnDemo.disabled=true;
+      setLights(st.lights);
+    }else{
+      pending=st.moves.map(m=>({...m}));
+      iLeft.textContent='還要移動 '+pending.length+' 個';
+      btnNext.style.display='none';
+      btnHint.disabled=false; btnDemo.disabled=false;
+    }
+  }
+
+  function clearMarks(){
+    Object.values(zones).forEach(z=>z.classList.remove('target','armed','over'));
+    document.querySelectorAll('.w').forEach(e=>e.classList.remove('hint','sel'));
+  }
+
+  function completeStep(){
+    const S=SCENARIOS[cur], st=S.steps[idx];
+    locked=true; clearMarks();
+    setLights(st.lights);
+    if(st.flash){ const z=zones[st.flash]; z.classList.remove('flash'); void z.offsetWidth; z.classList.add('flash'); }
+    iSub.className='i-sub ok';
+    iSub.innerHTML='✓ '+(st.after||'完成');
+    iLeft.textContent='';
+    Array.from(stepList.children)[idx].classList.add('done');
+    bar.style.width=((idx+1)/S.steps.length*100)+'%';
+    const advance=()=>{
+      locked=false;
+      if(idx<S.steps.length-1) enterStep(idx+1); else finish();
+    };
+    if(st.then){
+      setTimeout(()=>{
+        setLights(st.then.lights);
+        if(st.then.flash){const z=zones[st.then.flash];z.classList.remove('flash');void z.offsetWidth;z.classList.add('flash');}
+        iSub.className='i-sub ok'; iSub.innerHTML='✓ '+st.then.after;
+        setTimeout(advance,1500);
+      }, st.then.delay||1400);
+    } else setTimeout(advance,1100);
+  }
+
+  function finish(){
+    finished=true;
+    Array.from(stepList.children).forEach(li=>{li.classList.remove('on');li.classList.add('done')});
+    instr.classList.add('done-banner');
+    iStep.textContent='完成'; iLeft.textContent='';
+    iText.innerHTML='🎉 '+(cur==='s1'?'情境一':'情境二')+'的流程完成了！';
+    iSub.className='i-sub'; iSub.innerHTML='可以按「重來」再操作一次，或切換另一個情境。';
+    btnHint.disabled=true; btnDemo.disabled=true;
+    btnNext.style.display=''; btnNext.disabled=false;
+    btnNext.textContent = cur==='s1' ? '前往情境二 ▶' : '回到情境一 ▶';
+  }
+
+  function tryMove(id,to){
+    if(locked||finished) return false;
+    const k=pending.findIndex(m=>m.id===id && m.to===to);
+    if(k<0){
+      const want=pending.find(m=>m.id===id);
+      zones[to].classList.add('bad');
+      setTimeout(()=>zones[to].classList.remove('bad'),400);
+      iSub.className='i-sub err';
+      iSub.innerHTML= want ? '這個砝碼要放到「'+ZN[want.to]+'」喔。'
+                           : '這一步不用動這個砝碼，換一個試試。';
+      return false;
+    }
+    pending.splice(k,1);
+    flip(id,to);
+    if(pending.length){
+      iLeft.textContent='還要移動 '+pending.length+' 個';
+      iSub.className='i-sub ok'; iSub.innerHTML='✓ 好，再一個。';
+    } else completeStep();
+    return true;
+  }
+
+  // ---- pointer drag ----
+  function attachDrag(el){
+    el.addEventListener('pointerdown',e=>{
+      if(locked||finished||SCENARIOS[cur].steps[idx].kind==='info') return;
+      e.preventDefault();
+      const rect=el.getBoundingClientRect();
+      const ox=e.clientX-rect.left, oy=e.clientY-rect.top;
+      const ph=document.createElement('div');
+      ph.style.width=rect.width+'px'; ph.style.height=rect.height+'px'; ph.style.flex='0 0 auto';
+      el.parentNode.insertBefore(ph,el);
+      const home=el.parentNode;
+      el.classList.add('dragging');
+      Object.assign(el.style,{position:'fixed',left:rect.left+'px',top:rect.top+'px',margin:'0'});
+      document.querySelectorAll('.drop').forEach(z=>z.classList.add('armed'));
+      let overZone=null, moved=false;
+      const move=ev=>{
+        moved=true;
+        el.style.left=(ev.clientX-ox)+'px'; el.style.top=(ev.clientY-oy)+'px';
+        const under=document.elementsFromPoint(ev.clientX,ev.clientY).find(n=>n.classList&&n.classList.contains('drop'));
+        if(under!==overZone){
+          if(overZone) overZone.classList.remove('over');
+          overZone=under||null;
+          if(overZone) overZone.classList.add('over');
+        }
+      };
+      const up=ev=>{
+        document.removeEventListener('pointermove',move);
+        document.removeEventListener('pointerup',up);
+        document.querySelectorAll('.drop').forEach(z=>z.classList.remove('armed','over'));
+        el.classList.remove('dragging');
+        Object.assign(el.style,{position:'',left:'',top:'',margin:''});
+        ph.parentNode.insertBefore(el,ph); ph.remove();
+        if(!moved){ // treat as click-select
+          selectWeight(el); return;
+        }
+        if(overZone && overZone.dataset.z!==home.dataset.z) tryMove(el.dataset.id, overZone.dataset.z);
+      };
+      document.addEventListener('pointermove',move);
+      document.addEventListener('pointerup',up);
+    });
+  }
+
+  function selectWeight(el){
+    if(locked||finished) return;
+    document.querySelectorAll('.w').forEach(w=>w.classList.remove('sel'));
+    if(sel===el.dataset.id){ sel=null; Object.values(zones).forEach(z=>z.classList.remove('armed')); return; }
+    sel=el.dataset.id; el.classList.add('sel');
+    Object.values(zones).forEach(z=>z.classList.add('armed'));
+    iSub.className='i-sub'; iSub.innerHTML='已選起來，再點一個位置放下。';
+  }
+
+  Object.entries(zones).forEach(([k,z])=>{
+    z.addEventListener('click',()=>{
+      if(!sel||locked||finished) return;
+      const el=document.getElementById('w-'+sel);
+      if(el.parentNode===z){ return; }
+      const id=sel; sel=null;
+      document.querySelectorAll('.w').forEach(w=>w.classList.remove('sel'));
+      Object.values(zones).forEach(zz=>zz.classList.remove('armed'));
+      tryMove(id,k);
+    });
+  });
+
+  btnNext.addEventListener('click',()=>{
+    if(finished){ build(cur==='s1'?'s2':'s1'); return; }
+    const S=SCENARIOS[cur];
+    if(idx<S.steps.length-1) enterStep(idx+1); else finish();
+  });
+
+  btnHint.addEventListener('click',()=>{
+    if(!pending.length) return;
+    clearMarks();
+    const m=pending[0];
+    const el=document.getElementById('w-'+m.id);
+    el.classList.add('hint'); zones[m.to].classList.add('target');
+    iSub.className='i-sub'; iSub.innerHTML='把發亮的砝碼放到「'+ZN[m.to]+'」。';
+    setTimeout(()=>{el.classList.remove('hint');zones[m.to].classList.remove('target')},3200);
+  });
+
+  btnDemo.addEventListener('click',()=>{
+    if(!pending.length||locked) return;
+    locked=true;
+    const list=pending.slice();
+    list.forEach((m,i)=>setTimeout(()=>{
+      const k=pending.findIndex(x=>x.id===m.id&&x.to===m.to);
+      if(k>=0){ pending.splice(k,1); flip(m.id,m.to);
+        iLeft.textContent = pending.length? '還要移動 '+pending.length+' 個':'';
+      }
+      if(i===list.length-1){ locked=false; completeStep(); }
+    }, i*550));
+  });
+
+  btnReset.addEventListener('click',()=>build(cur));
+  document.getElementById('tabs').addEventListener('click',e=>{
+    const b=e.target.closest('.tab'); if(b) build(b.dataset.s);
+  });
+
+  build('s1');
+})();
+</script>
+</body>
+</html>
